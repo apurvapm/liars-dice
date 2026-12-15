@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Liar's Dice: play the bots</title>
+<style>
+  :root { --bg:#ffffff; --panel:#f6f7f9; --line:#e3e5e8; --text:#191919; --muted:#666; --accent:#257de0; --accent2:#f47230; --good:#0a8a2a; --bad:#c62828; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#141414; --panel:#1e1f21; --line:#2e3033; --text:#efefef; --muted:#9c9c9c; --accent:#338ced; --accent2:#e76624; --good:#2fbf55; --bad:#ef5350; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; background:var(--bg); color:var(--text); }
+  main { max-width: 920px; margin: 0 auto; padding: 28px 20px 60px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  .tabs { display:flex; gap:8px; margin-bottom:18px; flex-wrap:wrap; }
+  .tab { border:1px solid var(--line); background:var(--panel); color:var(--text); padding:8px 14px; border-radius:8px; cursor:pointer; font:inherit; }
+  .tab.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .grid { display:grid; grid-template-columns: 1.4fr 1fr; gap:16px; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  .card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; }
+  .dice { display:flex; gap:8px; flex-wrap:wrap; min-height: 48px; }
+  .die { width:44px; height:44px; border-radius:9px; background:var(--bg); border:1.5px solid var(--line); display:grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); padding:6px; }
+  .die.hidden { background: repeating-linear-gradient(45deg, var(--line), var(--line) 4px, var(--panel) 4px, var(--panel) 8px); }
+  .die.hl { border-color: var(--accent2); box-shadow: 0 0 0 2px var(--accent2); }
+  .pip { width:7px; height:7px; border-radius:50%; background:var(--text); align-self:center; justify-self:center; }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin: 10px 0; }
+  .who { font-weight:600; min-width: 90px; }
+  .count { color: var(--muted); font-size: 13px; }
+  .bid-now { font-size: 22px; font-weight: 700; }
+  .controls { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  button.act { font:inherit; border:none; border-radius:8px; padding:9px 16px; cursor:pointer; font-weight:600; }
+  button.primary { background: var(--accent); color:#fff; }
+  button.danger { background: var(--accent2); color:#fff; }
+  button.ghost { background: transparent; color: var(--text); border:1px solid var(--line); }
+  button:disabled { opacity:.4; cursor: not-allowed; }
+  select { font:inherit; padding:7px 8px; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--text); }
+  .faces { display:flex; gap:4px; }
+  .face-btn { width:36px; height:36px; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--text); font:inherit; font-weight:700; cursor:pointer; }
+  .face-btn.on { border-color: var(--accent); background: var(--accent); color:#fff; }
+  .face-btn:disabled { opacity: .3; cursor: not-allowed; }
+  .log { max-height: 260px; overflow:auto; font-size: 14px; }
+  .log div { padding: 3px 0; border-bottom: 1px dashed var(--line); }
+  .msg { padding: 10px 12px; border-radius: 8px; background: var(--bg); border:1px solid var(--line); margin-top: 10px; min-height: 44px; }
+  .meter { height: 8px; background: var(--line); border-radius: 4px; overflow:hidden; margin: 4px 0 10px; }
+  .meter > span { display:block; height:100%; background: var(--accent); }
+  .stat { display:flex; justify-content: space-between; font-size: 14px; }
+  .stat b { font-variant-numeric: tabular-nums; }
+  .note { color: var(--muted); font-size: 13px; }
+  .score { font-variant-numeric: tabular-nums; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Liar's Dice: play the bots</h1>
+  <p class="sub">Perudo-style rules: bid "at least <i>q</i> dice show face <i>f</i>" across all dice on the table. Each raise must be more dice, or the same count on a higher face. Ones are not wild. Call <b>Liar</b> to challenge, and whoever is wrong loses a die.</p>
+
+  <div class="tabs">
+    <button class="tab on" data-mode="bayes">5 dice vs Bayesian bot</button>
+    <button class="tab" data-mode="eq">1 die vs equilibrium bot (solved with CFR+)</button>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Table</h2>
+      <div class="row"><span class="who">Bot</span><div class="dice" id="botDice"></div><span class="count" id="botCount"></span></div>
+      <div class="row"><span class="who">You</span><div class="dice" id="youDice"></div><span class="count" id="youCount"></span></div>
+      <div class="row"><span class="note">Current bid:</span> <span class="bid-now" id="bidNow">none</span></div>
+
+      <div class="controls" id="controls">
+        <label class="note" for="qty">Quantity</label>
+        <select id="qty"></select>
+        <div class="faces" id="faces"></div>
+        <button class="act primary" id="bidBtn">Bid</button>
+        <button class="act danger" id="callBtn">Liar!</button>
+      </div>
+      <div class="msg" id="msg"></div>
+      <div class="row"><button class="act ghost" id="nextBtn">Next round</button><button class="act ghost" id="newBtn">New game</button>
+        <span class="note score" id="score"></span></div>
+    </div>
+
+    <div class="card">
+      <h2>Odds (from your dice only)</h2>
+      <div class="stat"><span>P(current bid is true)</span><b id="pCur">–</b></div>
+      <div class="meter"><span id="mCur" style="width:0%"></span></div>
+      <div class="stat"><span>P(your selected bid is true)</span><b id="pSel">–</b></div>
+      <div class="meter"><span id="mSel" style="width:0%"></span></div>
+      <p class="note" id="mathNote">Unseen dice show each face with probability 1/6, so the number of matching hidden dice is Binomial(n, 1/6).</p>
+      <h2 style="margin-top:14px">Bid history</h2>
+      <div class="log" id="log"></div>
+    </div>
+  </div>
+
+  <p class="note" style="margin-top:20px" id="botNote"></p>
+</main>
+
+<script src="strategy.js"></script>
+<script>
+"use strict";
+const F = 6;
+const PIPS = {1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+
+// ---------- maths ----------
+function comb(n,k){ if(k<0||k>n) return 0; let r=1; for(let i=1;i<=k;i++) r=r*(n-k+i)/i; return r; }
+function binomTail(n,p,k){ if(k<=0) return 1; if(k>n) return 0; let s=0; for(let i=k;i<=n;i++) s+=comb(n,i)*p**i*(1-p)**(n-i); return s; }
+const bidIndex = b => (b.q-1)*F + (b.f-1);
+const bidFromIndex = i => ({q: Math.floor(i/F)+1, f: i%F+1});
+const fmtBid = b => `${b.q} × ${b.f}${b.q>1?"s":""}`;
+const counts = dice => { const c=Array(F).fill(0); dice.forEach(d=>c[d-1]++); return c; };
+
+// all hands (count vectors) of n dice, with multinomial probabilities
+const handCache = {};
+function handSpace(n){
+  if(handCache[n]) return handCache[n];
+  const out=[]; const fact=x=>{let r=1;for(let i=2;i<=x;i++)r*=i;return r;};
+  (function rec(face,left,cur){
+    if(face===F-1){ const c=[...cur,left]; let p=fact(n); c.forEach(x=>p/=fact(x)); out.push({c,p:p/F**n}); return; }
+    for(let k=0;k<=left;k++) rec(face+1,left-k,[...cur,k]);
+  })(0,n,[]);
+  return handCache[n]=out;
+}
+
+// Bayesian bot: posterior over the opponent's hand given their bid faces this round
+function bayesTruthProbs(myCounts, oppDice, oppBidFaces, bids, beta){
+  const H = handSpace(oppDice);
+  const w = H.map(h => {
+    let ll = Math.log(h.p);
+    for(const f of oppBidFaces){
+      let z=0; for(let g=0; g<F; g++) z+=Math.exp(beta*h.c[g]);
+      ll += beta*h.c[f-1] - Math.log(z);
+    }
+    return ll;
+  });
+  const m = Math.max(...w); const ew = w.map(x=>Math.exp(x-m)); const Z = ew.reduce((a,b)=>a+b,0);
+  const dist = {}; // face -> distribution of opponent matching count
+  for(let f=1; f<=F; f++){ const d=Array(oppDice+1).fill(0); H.forEach((h,i)=>d[h.c[f-1]]+=ew[i]/Z); dist[f]=d; }
+  return bids.map(b => { const need=b.q-myCounts[b.f-1]; if(need<=0) return 1; let s=0; for(let x=need;x<=oppDice;x++) s+=dist[b.f][x]; return s; });
+}
+
+// ---------- game state ----------
+let mode = "bayes", S;
+function newGame(){
+  const d = mode==="bayes"?5:1;
+  S = { dice:[d,d], starter: Math.random()<0.5?0:1, wins:S?S.wins:{you:0,bot:0}, over:false };
+  newRound();
+}
+function newRound(){
+  S.hands = S.dice.map(n => Array.from({length:n},()=>1+Math.floor(Math.random()*F)).sort((a,b)=>a-b));
+  S.history = []; S.turn = S.starter; S.reveal = false; S.roundOver = false; S.selQ = 1; S.selF = null;
+  setMsg(S.turn===0 ? "Your turn to open the bidding." : "Bot opens…");
+  render();
+  if(S.turn===1) setTimeout(botMove, 650);
+}
+const total = () => S.dice[0]+S.dice[1];
+const curBid = () => S.history.length ? S.history[S.history.length-1].bid : null;
+
+function botPolicy(){
+  const legal=[]; const cur=curBid(); const start=cur?bidIndex(cur)+1:0;
+  for(let i=start;i<total()*F;i++) legal.push(bidFromIndex(i));
+  if(mode==="bayes"){
+    const myC = counts(S.hands[1]);
+    const oppFaces = S.history.filter(h=>h.who===0).map(h=>h.bid.f);
+    const all = cur ? [...legal, cur] : legal;
+    const p = bayesTruthProbs(myC, S.dice[0], oppFaces, all, 1.0);
+    let best=-1, bi=-1; for(let i=0;i<legal.length;i++) if(p[i]>best){best=p[i];bi=i;}
+    if(cur && 1-p[p.length-1] > best) return {call:true};
+    return {bid: legal[bi]};
+  }
+  // equilibrium bot: look up the public state (set of bids made) and sample
+  let mask=0; S.history.forEach(h=>mask|=1<<bidIndex(h.bid));
+  const row = window.EQ_STRATEGY[String(mask)][S.hands[1][0]-1];
+  const acts = []; if(mask) acts.push("call"); const last = mask? 31-Math.clz32(mask) : -1;
+  for(let b=last+1;b<12;b++) acts.push(b);
+  let r=Math.random(), pick=null;
+  for(const [a,p] of Object.entries(row)){ r-=p; if(r<=0){ pick=acts[+a]; break; } }
+  if(pick===null) pick = acts[+Object.keys(row)[0]];
+  return pick==="call" ? {call:true} : {bid: bidFromIndex(pick)};
+}
+
+function botMove(){
+  if(S.roundOver) return;
+  const a = botPolicy();
+  if(a.call) return resolve(1);
+  S.history.push({who:1, bid:a.bid}); S.turn=0;
+  setMsg(`Bot bids <b>${fmtBid(a.bid)}</b>. Raise or call Liar.`);
+  render();
+}
+function humanBid(){
+  const b={q:S.selQ, f:S.selF}; const cur=curBid();
+  if(!b.f || (cur && bidIndex(b)<=bidIndex(cur))) return;
+  S.history.push({who:0,bid:b}); S.turn=1; setMsg("Bot is thinking…"); render(); setTimeout(botMove, 650);
+}
+function resolve(caller){
+  const bid = curBid(); const bidder = S.history[S.history.length-1].who;
+  const n = S.hands[0].concat(S.hands[1]).filter(d=>d===bid.f).length;
+  const isTrue = n >= bid.q; const loser = isTrue ? caller : bidder;
+  S.reveal = true; S.roundOver = true; S.hlFace = bid.f;
+  S.dice[loser]--; S.starter = loser;
+  const who = caller===0?"You call":"Bot calls";
+  let m = `${who} Liar on <b>${fmtBid(bid)}</b>. There ${n===1?"is":"are"} <b>${n}</b>, so the bid was ${isTrue?"<span style='color:var(--good)'>true</span>":"<span style='color:var(--bad)'>false</span>"}. ${loser===0?"You lose":"Bot loses"} a die.`;
+  if(S.dice[loser]===0){ S.over=true; if(loser===1){S.wins.you++; m+=" <b>You win the game!</b>";} else {S.wins.bot++; m+=" <b>Bot wins the game.</b>";} }
+  setMsg(m); render();
+}
+
+// ---------- rendering ----------
+const $ = id => document.getElementById(id);
+function dieEl(v, hidden, hl){
+  const d=document.createElement("div"); d.className="die"+(hidden?" hidden":"")+(hl?" hl":"");
+  if(!hidden) for(let i=0;i<9;i++){ const c=document.createElement("div"); if(PIPS[v].includes(i)) c.className="pip"; d.appendChild(c); }
+  return d;
+}
+function setMsg(h){ $("msg").innerHTML=h; }
+function pct(x){ return (100*x).toFixed(1)+"%"; }
+function render(){
+  const yd=$("youDice"), bd=$("botDice"); yd.innerHTML=""; bd.innerHTML="";
+  S.hands[0].forEach(v=>yd.appendChild(dieEl(v,false,S.reveal&&v===S.hlFace)));
+  S.hands[1].forEach(v=>bd.appendChild(dieEl(v,!S.reveal,S.reveal&&v===S.hlFace)));
+  const dn=n=>`${n} ${n===1?"die":"dice"}`; $("youCount").textContent = dn(S.dice[0]); $("botCount").textContent = dn(S.dice[1]);
+  const cur=curBid(); $("bidNow").textContent = cur ? `${fmtBid(cur)} (${cur && S.history[S.history.length-1].who===0?"you":"bot"})` : "none";
+  // controls
+  const myTurn = S.turn===0 && !S.roundOver;
+  const qs=$("qty"); const minQ = cur ? (cur.f===F? cur.q+1 : cur.q) : 1;
+  if(S.selQ<minQ) S.selQ=minQ;
+  qs.innerHTML=""; for(let q=minQ;q<=total();q++){ const o=document.createElement("option"); o.value=q; o.textContent=q; if(q===S.selQ)o.selected=true; qs.appendChild(o); }
+  const fs=$("faces"); fs.innerHTML="";
+  for(let f=1;f<=F;f++){
+    const b=document.createElement("button"); b.className="face-btn"+(S.selF===f?" on":""); b.textContent=f;
+    const legal = !cur || bidIndex({q:S.selQ,f})>bidIndex(cur);
+    b.disabled = !myTurn || !legal; if(!legal && S.selF===f) S.selF=null;
+    b.onclick=()=>{S.selF=f; render();}; fs.appendChild(b);
+  }
+  qs.disabled=!myTurn; $("bidBtn").disabled = !myTurn || !S.selF; $("callBtn").disabled = !myTurn || !cur;
+  $("nextBtn").style.display = S.roundOver && !S.over ? "" : "none";
+  $("newBtn").textContent = S.over ? "Play again" : "New game";
+  // odds
+  const myC=counts(S.hands[0]); const nU=S.dice[1];
+  const pc = (cur && !S.roundOver) ? binomTail(nU,1/6,cur.q-myC[cur.f-1]) : null;
+  $("pCur").textContent = pc===null?"–":pct(pc); $("mCur").style.width = pc===null?"0%":pct(pc);
+  const ps = (S.selF && myTurn) ? binomTail(nU,1/6,S.selQ-myC[S.selF-1]) : null;
+  $("pSel").textContent = ps===null?"–":pct(ps); $("mSel").style.width = ps===null?"0%":pct(ps);
+  $("mathNote").innerHTML = `You can't see the bot's ${nU} ${nU===1?"die":"dice"}. Each shows a given face with probability 1/6, so the count you can't see is Binomial(${nU}, 1/6).`;
+  // log
+  $("log").innerHTML = S.history.map(h=>`<div>${h.who===0?"You":"Bot"}: ${fmtBid(h.bid)}</div>`).join("") || "<div class='note'>No bids yet</div>";
+  $("score").textContent = `Games: you ${S.wins.you} – bot ${S.wins.bot}`;
+  $("botNote").innerHTML = mode==="bayes"
+    ? "<b>Bayesian bot.</b> It treats your bids as evidence. It assumes a player bids face f with probability proportional to exp(β·(dice of f held)), with β = 1, and computes an exact posterior over all 252 hands you could hold. It then calls Liar whenever the chance the current bid is false beats the best chance among its own raises."
+    : "<b>Equilibrium bot.</b> Its strategy is the Nash equilibrium of heads-up one-die Liar's Dice, computed with CFR+ (exploitability below 1e-5 chips per game). It bluffs at the equilibrium frequency, so no fixed strategy beats it on average. The player who bids first has an expected value of −1/9.";
+}
+
+$("qty").onchange = e => { S.selQ=+e.target.value; render(); };
+$("bidBtn").onclick = humanBid;
+$("callBtn").onclick = () => resolve(0);
+$("nextBtn").onclick = newRound;
+$("newBtn").onclick = () => { newGame(); };
+document.querySelectorAll(".tab").forEach(t => t.onclick = () => {
+  document.querySelectorAll(".tab").forEach(x=>x.classList.remove("on")); t.classList.add("on");
+  mode=t.dataset.mode; S.wins={you:0,bot:0}; newGame();
+});
+newGame();
+</script>
+</body>
+</html>

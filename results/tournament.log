@@ -1,0 +1,22 @@
+Heads-up win rate (row vs column):
+                         Random Binomial-E Bluffer(ep Bayesian(b Bayesian(b Bayesian(b
+Random                      --       0.006      0.011      0.002      0.001      0.002
+Binomial-EV               0.994        --       0.701      0.245      0.155      0.121
+Bluffer(eps=0.3)          0.989      0.299        --       0.174      0.138      0.130
+Bayesian(beta=0.5)        0.998      0.755      0.826        --       0.338      0.299
+Bayesian(beta=1)          0.999      0.845      0.863      0.662        --       0.452
+Bayesian(beta=2)          0.999      0.878      0.870      0.701      0.548        -- 
+  Elo Bayesian(beta=2)        1843  [1832, 1855]
+  Elo Bayesian(beta=1)        1810  [1800, 1822]
+  Elo Bayesian(beta=0.5)      1707  [1697, 1717]
+  Elo Binomial-EV             1536  [1526, 1547]
+  Elo Bluffer(eps=0.3)        1441  [1429, 1453]
+  Elo Random                   663  [621, 700]
+4-player FFA win share:
+  Random               0.000  [0.000, 0.001]
+  Binomial-EV          0.073  [0.065, 0.081]
+  Bluffer(eps=0.3)     0.121  [0.112, 0.132]
+  Bayesian(beta=1)     0.806  [0.793, 0.818]
+Bayesian(beta) vs Binomial-EV: 0:0.466, 0.25:0.666, 0.5:0.759, 1:0.860, 1.5:0.874, 2:0.859, 3:0.861, 5:0.867
+Bayesian(beta) vs Bluffer(eps=0.3): 0:0.681, 0.25:0.788, 0.5:0.834, 1:0.880, 1.5:0.880, 2:0.865, 3:0.868, 5:0.867
+Bayesian(beta) vs Bayesian(beta=1): 0:0.173, 0.25:0.255, 0.5:0.323, 1:0.499, 1.5:0.520, 2:0.567, 3:0.535, 5:0.507

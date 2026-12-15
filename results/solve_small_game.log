@@ -1,0 +1,29 @@
+iter     1  exploitability 0.880329  (0s)
+iter     2  exploitability 0.550070  (0s)
+iter     3  exploitability 0.353137  (1s)
+iter     4  exploitability 0.213739  (1s)
+iter     6  exploitability 0.153103  (1s)
+iter     7  exploitability 0.123251  (1s)
+iter    10  exploitability 0.063805  (2s)
+iter    13  exploitability 0.039894  (2s)
+iter    18  exploitability 0.023083  (3s)
+iter    24  exploitability 0.013157  (4s)
+iter    32  exploitability 0.007476  (5s)
+iter    42  exploitability 0.004371  (7s)
+iter    56  exploitability 0.002473  (9s)
+iter    75  exploitability 0.001385  (11s)
+iter   100  exploitability 0.000782  (14s)
+iter   133  exploitability 0.000443  (19s)
+iter   178  exploitability 0.000248  (24s)
+iter   237  exploitability 0.000140  (32s)
+iter   316  exploitability 0.000079  (42s)
+iter   422  exploitability 0.000044  (56s)
+iter   562  exploitability 0.000025  (74s)
+iter   750  exploitability 0.000014  (98s)
+iter  1000  exploitability 0.000008  (129s)
+Random               exploitability 0.8144  EV vs CFR -0.7267
+Binomial-EV          exploitability 0.1667  EV vs CFR -0.0874
+Bayesian(beta=1)     exploitability 0.1667  EV vs CFR -0.0095
+Bayesian(beta=3)     exploitability 0.1667  EV vs CFR -0.0095
+Bluffer(eps=0.3)     exploitability 0.2885  EV vs CFR -0.2208
+Simulator check: exact EV +0.0874, simulated +0.0894 ± 0.0044
