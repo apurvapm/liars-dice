@@ -160,37 +160,4 @@ Against Bayesian(β=1), the curve peaks around β ≈ 2 (56.7%) and falls back t
 
 Random bluffing (ε = 0.3) doesn't fool the Bayesian reader at all: the Bluffer loses about 87% of its games against it. The solved game tells the same story. Bluffs only pay when they're balanced at the right frequency, not when they're just noise.
 
-## Repository layout
 
-```
-src/liarsdice/
-  rules.py        ruleset, total order on bids, legality
-  probability.py  exact binomial bid odds
-  engine.py       dealing, turns, challenges, elimination
-  agents.py       Random, Binomial-EV, Bayesian(β), Bluffer
-  cfr.py          public-tree CFR+, best response, exploitability, exact expected value
-  exploit.py      opponent model (Beta style rates + per-situation counts), safe exploiting agent
-  tournament.py   seeded parallel matches, Wilson CI, Bradley–Terry / Elo, bootstrap
-scripts/          solve_small_game.py, run_exploitation.py, run_tournament.py, make_plots.py, export_strategy.py
-tests/            unit tests (odds vs Monte Carlo, Bayes(β=0) = Binomial, CFR convergence, ...)
-results/          generated JSON / CSV / PNG
-docs/             browser demo (static HTML + JS, no build step)
-```
-
-## Running it
-
-```bash
-pip install -r requirements.txt
-make test         # unit tests
-make all          # tests, solve, tournament, plots
-```
-
-To host the demo, open the repository's Settings → Pages, pick "Deploy from a branch" and select `main` and `/docs`. It's plain HTML and JavaScript, so you can also just open it from disk.
-
-## Possible extensions
-
-* Monte Carlo CFR or abstraction, to solve bigger games like 2 vs 2 dice.
-* Fitting β by maximum likelihood from showdowns, where all the dice are revealed.
-* Safe exploitation in the full game, where showdowns only reveal some of the dice.
-* Opponents that actually learn from play, instead of the oracle counter-exploiter used here.
-* Wild ones and spot-on. The probability code already handles wild ones.
