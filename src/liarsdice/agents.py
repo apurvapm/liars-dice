@@ -1,25 +1,18 @@
 """Agents.
 
-All agents expose ``policy(obs) -> {action: probability}`` so that the same object
-can be (a) sampled from inside the simulator and (b) evaluated exactly against
-the CFR best-response oracle in the small game.
+Every agent has ``policy(obs) -> {action: probability}``, so it can play in the
+simulator and also be evaluated exactly in the small game.
 
-Decision rule shared by the probabilistic agents (myopic expected value)
-------------------------------------------------------------------------
-If I call, I win the challenge with probability ``1 - P(current bid true)``.
-If I raise to ``r`` and the next player calls, I win with ``P(r true)``.
-The agent calls iff ``1 - P(current) > max_r P(r)``, otherwise it makes the
-raise with the highest truth probability (lowest such bid on ties).
-The agents differ only in how they compute ``P(bid true)``:
+The probabilistic agents call if ``1 - P(current bid true)`` beats the best
+``P(r true)`` over legal raises ``r``, and otherwise make that raise. They only
+differ in how ``P(bid true)`` is computed:
 
-* ``BinomialAgent``  - unseen dice are i.i.d. uniform  -> binomial tail.
-* ``BayesianAgent``  - opponents' bids are evidence about their hands.  We assume
-  a bidder picks face f with probability softmax(beta * matching_count_f) and
-  compute the exact posterior over every opponent's hand by enumeration, then
-  convolve the per-opponent count distributions.  beta = 0 recovers the
-  binomial agent exactly.
-* ``BluffingAgent``  - binomial agent that, with probability eps, raises on a
-  random face instead - a deliberately cheap way to poison a Bayesian reader.
+* ``BinomialAgent``: unseen dice are uniform, so it is a binomial tail.
+* ``BayesianAgent``: a bidder is assumed to pick face f with probability
+  softmax(beta * matching_count_f). The posterior over each opponent's hand is
+  computed exactly by enumeration. beta = 0 gives the binomial agent.
+* ``BluffingAgent``: the binomial agent, but with probability eps it raises on
+  a random face.
 """
 from __future__ import annotations
 
@@ -66,7 +59,7 @@ class RandomAgent(BaseAgent):
 
 
 class EVAgent(BaseAgent):
-    """Myopic expected-value decision rule; subclasses supply ``truth_probs``."""
+    """One-step expected-value rule. Subclasses provide ``truth_probs``."""
 
     def truth_probs(self, obs: Observation, bids: list[Bid]) -> np.ndarray:
         raise NotImplementedError
@@ -99,7 +92,7 @@ class BinomialAgent(EVAgent):
 
 
 class BluffingAgent(BinomialAgent):
-    """With probability ``eps`` replaces its chosen raise by a minimal raise on a random face."""
+    """With probability ``eps``, swap the raise for the cheapest raise on a random face."""
 
     def __init__(self, eps: float = 0.3):
         self.eps = eps
@@ -158,7 +151,7 @@ class BayesianAgent(EVAgent):
         return H, w / w.sum()
 
     def unseen_count_dists(self, obs: Observation) -> dict[int, np.ndarray]:
-        """For each biddable face: distribution of the matching count among all unseen dice."""
+        """Distribution of the matching count among unseen dice, per biddable face."""
         cfg = obs.cfg
         dists = {f: np.array([1.0]) for f in cfg.bid_faces}
         for seat, d in enumerate(obs.dice_left):

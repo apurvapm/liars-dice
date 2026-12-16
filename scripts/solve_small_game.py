@@ -1,10 +1,6 @@
-"""Solve heads-up 1-die Liar's Dice with CFR+ and evaluate every agent exactly.
+"""Solve the heads-up one-die game with CFR+ and evaluate every agent exactly.
 
-Outputs (results/):
-  cfr_convergence.csv   iteration, exploitability
-  small_game.json       game value, exploitability + exact EV vs equilibrium for each agent,
-                        equilibrium bluffing statistics, simulator cross-check
-  cfr_strategy.npz      average strategy (mask -> [roll, action] probabilities)
+Writes cfr_convergence.csv, small_game.json and cfr_strategy.npz to results/.
 """
 from __future__ import annotations
 
@@ -52,13 +48,13 @@ def main():
     np.savez_compressed(OUT / "cfr_strategy.npz", **{str(k): v for k, v in eq.items()})
     value_p0 = profile_value(game, eq, eq)
 
-    # Equilibrium behaviour at the opening: how often is the opening bid on a face we don't hold?
+    # how often the equilibrium opens on a face it doesn't hold
     open_acts = game.actions(0)
     open_s = eq[0]
     bluff_open = float(np.mean([sum(open_s[r, a] for a, act in enumerate(open_acts)
                                     if game.cfg.bid_from_index(act).face != r + 1)
                                 for r in range(game.faces)]))
-    # Response to an opening of "1 x f" when holding a different face: call frequency
+    # call rate against "1 x f" when holding a different face
     resp = []
     for f in range(game.faces):
         mask = 1 << game.cfg.bid_index(game.cfg.bid_from_index(f))
@@ -82,7 +78,7 @@ def main():
         print(f"{name:20s} exploitability {table[name]['exploitability']:.4f}  "
               f"EV vs CFR {table[name]['ev_vs_equilibrium']:+.4f}")
 
-    # Cross-check the simulator against the exact tree evaluation.
+    # check the simulator against the exact value
     rng = np.random.default_rng(args.seed)
     cfr_agent = TabularAgent(game, eq)
     opp = BinomialAgent()

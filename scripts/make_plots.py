@@ -1,4 +1,4 @@
-"""Render README figures from results/*.json|csv."""
+"""Make the README figures from results/."""
 from __future__ import annotations
 
 import csv
@@ -205,7 +205,77 @@ def bayes_update():
     fig.savefig(R / "bayes_update.png")
 
 
+MODE_STYLE = {
+    "equilibrium": ("CFR+ equilibrium", TEXT2),
+    "pure_br": ("Pure best response", SERIES[1]),
+    "confidence": ("Confidence-weighted BR", SERIES[3]),
+    "safe": ("Safe exploiter", SERIES[0]),
+}
+
+
+def _smooth(x, k=25):
+    x = np.asarray(x)
+    c = np.cumsum(np.insert(x, 0, 0.0))
+    out = np.empty_like(x)
+    for i in range(len(x)):
+        lo = max(0, i - k + 1)
+        out[i] = (c[i + 1] - c[lo]) / (i + 1 - lo)
+    return out
+
+
+def _pairs(x):
+    """Average pairs of games so each point covers both seats."""
+    x = np.asarray(x)
+    return x[: len(x) // 2 * 2].reshape(-1, 2).mean(1)
+
+
+def exploitation():
+    d = json.load(open(R / "exploitation.json"))
+    curves, oracle, P = d["curves"], d["oracle_best_response"], d["switch_period"]
+    opps = list(curves)
+    fig, axes = plt.subplots(2, 3, figsize=(12, 6.4), sharex=True)
+    for ax, o in zip(axes.flat, opps):
+        for m, (lab, col) in MODE_STYLE.items():
+            y = _smooth(_pairs(curves[o][m]["expected"]), 10)
+            ax.plot(2 * np.arange(1, len(y) + 1), y, color=col, lw=1.8 if m == "safe" else 1.4, label=lab,
+                    zorder=3 if m == "safe" else 2)
+        if oracle.get(o) is not None and o != "Switcher":
+            ax.axhline(oracle[o], color=TEXT, lw=1, ls=":", label="Best response to true opponent")
+        if o in ("Switcher", "Counter-exploiter"):
+            n = len(curves[o]["safe"]["expected"])
+            for x in range(P, n, P if o == "Switcher" else n):
+                ax.axvline(x, color=TEXT2, lw=0.8, ls="--")
+        ax.axhline(0, color=TEXT2, lw=0.6)
+        ax.set_title(o)
+    for ax in axes[1]:
+        ax.set_xlabel("Game in match")
+    for ax in axes[:, 0]:
+        ax.set_ylabel("Expected payoff / game")
+    h, l = axes.flat[1].get_legend_handles_labels()
+    fig.legend(h, l, loc="lower center", ncol=5, frameon=False)
+    fig.suptitle(f"Online exploitation, heads-up 1-die game (mean of {d['seeds']} matches, seat-averaged, 20-game moving average)",
+                 fontweight="bold", fontsize=11)
+    fig.tight_layout(rect=(0, 0.05, 1, 0.97))
+    fig.savefig(R / "exploit_curves.png")
+
+    fig, axes = plt.subplots(1, 2, figsize=(11, 3.6), sharey=True)
+    for ax, o in zip(axes, ["Switcher", "Counter-exploiter"]):
+        for m in ("confidence", "safe"):
+            lab, col = MODE_STYLE[m]
+            y = _smooth(_pairs(curves[o][m]["lam"]), 5)
+            ax.plot(2 * np.arange(1, len(y) + 1), y, color=col, label=lab)
+        n = len(curves[o]["safe"]["lam"])
+        for x in range(P, n, P if o == "Switcher" else n):
+            ax.axvline(x, color=TEXT2, lw=0.8, ls="--")
+        ax.set(xlabel="Game in match", title=o, ylim=(0, 1))
+    axes[0].set_ylabel("Weight on best response (lambda)")
+    axes[0].legend(frameon=False, loc="lower right")
+    fig.tight_layout()
+    fig.savefig(R / "exploit_lambda.png")
+
+
 if __name__ == "__main__":
+    exploitation()
     equilibrium()
     exploit_scatter()
     bayes_update()

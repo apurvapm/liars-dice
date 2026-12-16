@@ -1,4 +1,4 @@
-"""Backtest-style evaluation: seeded matches, confidence intervals, ratings."""
+"""Seeded matches, confidence intervals and ratings."""
 from __future__ import annotations
 
 from concurrent.futures import ProcessPoolExecutor
@@ -12,7 +12,7 @@ from . import agents as A
 from .engine import play_game
 from .rules import GameConfig
 
-# Agents are described by picklable specs so matches can run in worker processes.
+# Agents are passed as picklable specs so matches can run in worker processes.
 AgentSpec = tuple  # (class_name, kwargs)
 
 
@@ -81,10 +81,7 @@ def round_robin(cfg: GameConfig, specs: list[AgentSpec], n_games: int, seed: int
 
 
 def bradley_terry(wins: np.ndarray, iters: int = 2000, tol: float = 1e-10) -> np.ndarray:
-    """MLE strengths for P(i beats j) = s_i / (s_i + s_j) via the MM algorithm (Hunter 2004).
-
-    A tiny pseudo-count keeps strengths finite when an agent wins/loses every game.
-    """
+    """Bradley-Terry strengths via the MM algorithm (Hunter 2004), with a small pseudo-count."""
     w = wins + 0.5 * (wins + wins.T > 0)
     n = w + w.T
     s = np.ones(len(w))
@@ -105,7 +102,7 @@ def elo_from_strengths(s: np.ndarray, anchor: float = 1500.0) -> np.ndarray:
 
 
 def elo_bootstrap(rr: RoundRobin, n_boot: int = 1000, seed: int = 0) -> tuple[np.ndarray, np.ndarray]:
-    """Point Elo plus a parametric-bootstrap 95% interval (resample each pairing's wins)."""
+    """Elo with a 95% parametric-bootstrap interval."""
     rng = np.random.default_rng(seed)
     point = elo_from_strengths(bradley_terry(rr.wins))
     p = rr.win_rate()

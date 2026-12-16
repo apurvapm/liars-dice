@@ -1,10 +1,8 @@
-"""Full-game evaluation (5 dice each, no wilds).
+"""Full game, 5 dice each.
 
-1. Heads-up round robin with alternating seats  -> win-rate matrix with Wilson CIs,
-   Bradley-Terry Elo with parametric-bootstrap CIs.
-2. 4-player free-for-all with seat rotation      -> win share vs the 25% null.
-3. Belief-strength sweep: Bayesian(beta) against fixed opponents, showing the value
-   of opponent modelling and its fragility under model misspecification (bluffers).
+1. Heads-up round robin: win rates with Wilson CIs, Bradley-Terry Elo.
+2. 4-player free-for-all with seats rotated.
+3. Bayesian(beta) sweep against fixed opponents.
 """
 from __future__ import annotations
 

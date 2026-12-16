@@ -1,18 +1,14 @@
 """Ruleset, bid encoding and legality.
 
-Rules (Perudo-style, simplified):
-  * Each player hides ``dice_per_player`` dice with ``faces`` faces.
-  * A bid ``(q, f)`` claims: "across ALL dice on the table, at least q show face f".
-  * A raise must be strictly higher in the total order
-        (q, f) < (q', f')  iff  q < q'  or  (q == q' and f < f').
-  * Instead of raising, the next player may call "liar".  All dice are revealed:
-    if the bid is true the caller loses a die, otherwise the bidder loses one.
-  * Optional ``wild_ones``: ones count as every face and may not themselves be bid
-    (a common simplification of Perudo's ace rules).
-  * The loser of a challenge opens the next round; a player with no dice is out.
+* Each player hides ``dice_per_player`` dice with ``faces`` faces.
+* A bid ``(q, f)`` says at least q dice on the table show face f.
+* A raise must be higher: (q, f) < (q', f') if q < q', or q == q' and f < f'.
+* The next player can call "liar" instead. If the bid is true the caller
+  loses a die, otherwise the bidder does.
+* With ``wild_ones``, ones count as every face and can't be bid.
+* The loser opens the next round. A player with no dice is out.
 
-Because the order is total, every bid maps to an integer index, which makes
-legal-move generation trivial and lets the CFR solver store histories as bitmasks.
+Bids are totally ordered, so each one maps to an integer index.
 """
 from __future__ import annotations
 

@@ -1,21 +1,13 @@
-"""Exact equilibrium for heads-up, one-die-each Liar's Dice via CFR+.
+"""CFR+ solver for heads-up Liar's Dice with one die each.
 
-Game size
----------
-With one die each there are ``B = 2 * |biddable faces|`` possible bids (12 for a
-standard d6 with no wilds).  Bids must strictly increase, so a betting history
-is just the *set* of bids made: a bitmask over B bits -> 2**B = 4096 public
-nodes, and ``6 * 4096`` information sets per player.  That is small enough to
-solve to near-zero exploitability in pure numpy in about a minute.
+There are 12 possible bids, and since bids only go up, a betting history is
+the set of bids made: a 12-bit mask, so 4096 public nodes and 6 * 4096
+information sets per player.
 
-Implementation
---------------
-"Public-tree" (vectorised) CFR: we walk the tree of public betting histories
-once per iteration and carry, for every node, a reach-probability *vector*
-over each player's private roll.  Counterfactual values are vectors too, so a
-single traversal updates all 6 information sets that share a public node.
-We use CFR+ (regret flooring + linear averaging, alternating updates), and an
-exact best-response traversal to measure exploitability.
+The solver walks the public tree once per iteration with a vector of reach
+probabilities over each player's roll, so one pass updates all 6 information
+sets at a node. It uses CFR+ (regret flooring, linear averaging, alternating
+updates). Exploitability is measured with an exact best-response pass.
 """
 from __future__ import annotations
 
@@ -156,7 +148,7 @@ def _lookup(strategy: Strategy, game: SmallGame, mask: int) -> np.ndarray:
 
 
 def best_response_value(game: SmallGame, strategy: Strategy, br_player: int) -> float:
-    """Expected payoff of the best response for ``br_player`` against ``strategy`` for the other seat."""
+    """Best-response value for ``br_player`` against ``strategy``."""
 
     def walk(mask, opp_reach):
         p = game.to_act(mask)
@@ -178,11 +170,7 @@ def best_response_value(game: SmallGame, strategy: Strategy, br_player: int) -> 
 
 
 def exploitability(game: SmallGame, strategy: Strategy) -> float:
-    """(BR_0 + BR_1) / 2 for a symmetric-use strategy: 0 at a Nash equilibrium.
-
-    ``strategy`` maps every public node to the acting seat's policy, i.e. it is a
-    full profile.  NashConv = max_{s0} u0(s0, strat1) + max_{s1} u1(strat0, s1).
-    """
+    """(BR_0 + BR_1) / 2 for a full strategy profile. Zero at a Nash equilibrium."""
     return 0.5 * (best_response_value(game, strategy, 0) + best_response_value(game, strategy, 1))
 
 

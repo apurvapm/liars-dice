@@ -1,9 +1,8 @@
 """Exact bid odds.
 
-With no wild ones each unseen die shows a given face independently with p = 1/F,
-so the number of matching unseen dice is Binomial(n_unseen, p).  With wild ones
-p = 2/F for faces != 1.  The probability that bid (q, f) is true for a player
-holding k matching dice is therefore the binomial upper tail P[X >= q - k].
+Each unseen die matches a face with p = 1/F (2/F with wild ones), so the
+number of matching unseen dice is binomial. A bid (q, f) is true for a player
+holding k matches with probability P[X >= q - k].
 """
 from __future__ import annotations
 

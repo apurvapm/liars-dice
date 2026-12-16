@@ -115,3 +115,78 @@ def test_stats_helpers():
     w = np.array([[0, 70, 90], [30, 0, 70], [10, 30, 0]], dtype=float)
     s = bradley_terry(w)
     assert s[0] > s[1] > s[2]
+
+
+# --- online exploitation -----------------------------------------------------
+
+def _solved_3face():
+    from liarsdice.cfr import CFRSolver, SmallGame
+    g = SmallGame(faces=3)
+    s = CFRSolver(g)
+    s.iterate(300)
+    return g, s.average_strategy()
+
+
+def test_opponent_model_prior_is_equilibrium():
+    from liarsdice.exploit import OpponentModel
+    g, eq = _solved_3face()
+    ms = OpponentModel(g, eq, clip=0.0).strategy()
+    assert max(np.abs(ms[m] - eq[m]).max() for m in eq) < 1e-6
+
+
+def test_opponent_model_learns_bluff_and_call_rates():
+    from liarsdice.cfr import TabularAgent, strategy_from_agent
+    from liarsdice.exploit import OpponentModel
+    g, eq = _solved_3face()
+    rng = np.random.default_rng(0)
+    for agent, bluffs in [(BinomialAgent(), False), (BluffingAgent(0.9), True)]:
+        opp = TabularAgent(g, strategy_from_agent(g, agent))
+        me = TabularAgent(g, eq)
+        m = OpponentModel(g, eq)
+        prior_bluff = m.bluff_rate()[0]
+        for k in range(300):
+            seats = [me, opp] if k % 2 == 0 else [opp, me]
+            res = play_game(g.cfg, seats, rng, keep_log=True).rounds[0]
+            o = 1 if k % 2 == 0 else 0
+            m.observe_game(o, int(np.argmax(res.hands[o])), res.history, res.caller)
+        # an honest opener never bids a face it lacks; a heavy bluffer often does
+        assert (m.bluff_rate()[0] > prior_bluff) == bluffs
+
+
+def test_best_response_to_model_beats_equilibrium_against_known_opponent():
+    from liarsdice.cfr import exploitability, strategy_from_agent
+    from liarsdice.exploit import full_best_response, seat_values
+    g, eq = _solved_3face()
+    honest = strategy_from_agent(g, BinomialAgent())
+    br = full_best_response(g, honest)
+    assert seat_values(g, br, honest).mean() == pytest.approx(exploitability(g, honest), abs=1e-9)
+    assert seat_values(g, br, honest).mean() >= seat_values(g, eq, honest).mean()
+
+
+def test_safe_exploiter_starts_at_equilibrium_and_respects_risk_cap():
+    from liarsdice.cfr import TabularAgent, strategy_from_agent
+    from liarsdice.exploit import ExploiterConfig, SafeExploiter
+    g, eq = _solved_3face()
+    ex = SafeExploiter(g, eq, ExploiterConfig(mode="safe", refit_every=5), rng=np.random.default_rng(1))
+    assert ex.blend_weight(0) == 0.0                     # no data -> pure equilibrium
+    opp = TabularAgent(g, strategy_from_agent(g, BluffingAgent(0.5)))
+    rng = np.random.default_rng(2)
+    for k in range(60):
+        play_game(g.cfg, [ex, opp] if k % 2 == 0 else [opp, ex], rng)
+        for seat in (0, 1):
+            lam = ex.blend_weight(seat)
+            assert 0.0 <= lam <= 1.0
+            assert lam * ex.br_loss[seat] <= max(ex.surplus + ex.cfg.budget, 0.0) + 1e-9
+    assert len(ex.stats.payoff) == 60
+
+
+def test_mixture_matches_game_level_randomisation():
+    from liarsdice.cfr import strategy_from_agent
+    from liarsdice.exploit import mix_strategies, seat_values
+    g, eq = _solved_3face()
+    other = strategy_from_agent(g, BinomialAgent())
+    opp = strategy_from_agent(g, BluffingAgent(0.3))
+    w = (0.3, 0.7)
+    mixed = seat_values(g, mix_strategies(g, other, eq, w), opp)
+    va, vb = seat_values(g, other, opp), seat_values(g, eq, opp)
+    np.testing.assert_allclose(mixed, np.array(w) * va + (1 - np.array(w)) * vb, atol=1e-10)

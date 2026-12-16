@@ -1,4 +1,4 @@
-"""Export the solved 1-die equilibrium to a compact JSON for the browser demo (docs/)."""
+"""Export the solved one-die strategy as JSON for the browser demo."""
 import json
 from pathlib import Path
 
